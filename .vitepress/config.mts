@@ -51,6 +51,24 @@ const resolveSubmoduleRelativePathsPlugin = (options: { source: string; target: 
 })
 
 const reactDemoRE = /\/demos\/(?:[a-z-]+\/)?react\/.*\.[jt]sx$/
+
+// TinyRobot 文档用站点根路径引用 src/public 里的图片。汇总站点的 public 目录不包含这些文件，
+// 构建时把这类绝对路径解析回子模块里的真实文件。
+const tinyRobotPublicAssetsPlugin = () => {
+  const publicDir = path.resolve(rootDir, 'tiny-robot/docs/src/public')
+  return {
+    name: 'tiny-robot-public-assets',
+    resolveId(source: string, importer?: string) {
+      if (!importer || !source.startsWith('/') || source.startsWith('//')) return null
+      if (!importer.replace(/\\/g, '/').includes('/tiny-robot/docs/src/')) return null
+      const pathname = decodeURIComponent(source.split(/[?#]/)[0])
+      const asset = path.resolve(publicDir, `.${pathname}`)
+      if (asset !== publicDir && !asset.startsWith(publicDir + path.sep)) return null
+      if (!fs.existsSync(asset)) return null
+      return asset
+    }
+  }
+}
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   title: 'OpenTiny NEXT',
@@ -104,7 +122,8 @@ export default defineConfig({
           source: path.resolve(rootDir, 'demos'),
           target: path.resolve(rootDir, 'tiny-robot/docs/demos')
         }
-      ])
+      ]),
+      tinyRobotPublicAssetsPlugin()
     ],
     server: { open: true },
     esbuild: {
