@@ -11,7 +11,6 @@ import CustomModelRequestDiagram from '../../web-agent-enterprise/packages/robot
 import QuotaReminderDiagram from '../../web-agent-enterprise/packages/robot-wxt/docs/.vitepress/theme/components/QuotaReminderDiagram.vue'
 import RequestPathDiagram from '../../web-agent-enterprise/packages/robot-wxt/docs/.vitepress/theme/components/RequestPathDiagram.vue'
 import SkillImportDiagram from '../../web-agent-enterprise/packages/robot-wxt/docs/.vitepress/theme/components/SkillImportDiagram.vue'
-import SkillSelectionDiagram from '../../web-agent-enterprise/packages/robot-wxt/docs/.vitepress/theme/components/SkillSelectionDiagram.vue'
 import '../../web-agent-enterprise/packages/robot-wxt/docs/.vitepress/theme/diagrams.css'
 import '@opentiny/tiny-robot-style'
 import '@opentiny/fluent-editor/style.css'
@@ -53,7 +52,6 @@ export default {
     app.component('MermaidBlock', MermaidBlock)
     app.component('RequestPathDiagram', RequestPathDiagram)
     app.component('CustomModelRequestDiagram', CustomModelRequestDiagram)
-    app.component('SkillSelectionDiagram', SkillSelectionDiagram)
     app.component('SkillImportDiagram', SkillImportDiagram)
     app.component('BuiltinSkillActionsDiagram', BuiltinSkillActionsDiagram)
     app.component('QuotaReminderDiagram', QuotaReminderDiagram)
