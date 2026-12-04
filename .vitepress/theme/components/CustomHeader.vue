@@ -20,12 +20,48 @@
         </div>
 
         <!-- 中间：产品导航 Tab（独立列，保证相对视口严格居中） -->
-        <div class="nav-section">
-          <TabNavigation
-            :tabs="productTabs"
-            :activeTab="activeProductTab"
-            @tab-change="handleProductTabChange"
-          />
+        <div class="nav-section" ref="navSectionRef">
+          <div class="nav-products">
+            <TabNavigation
+              :tabs="visibleProductTabs"
+              :activeTab="activeProductTab"
+              @tab-change="handleProductTabChange"
+            />
+            <div
+              v-if="overflowProductTabs.length"
+              class="nav-more"
+              :class="{ 'is-open': moreOpen, 'is-active': moreContainsActive }"
+              @mouseenter="openMore"
+              @mouseleave="scheduleCloseMore"
+            >
+              <button type="button" class="nav-more-trigger" @click="toggleMore">
+                <span>更多</span>
+                <svg class="nav-more-caret" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M10 13.75L3.75 7.5L4.62 6.62L10 12L15.37 6.62L16.25 7.5L10 13.75Z" fill="currentColor" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div
+            v-if="overflowProductTabs.length"
+            v-show="moreOpen"
+            ref="moreMenuRef"
+            class="nav-more-menu"
+            @mouseenter="openMore"
+            @mouseleave="scheduleCloseMore"
+          >
+            <a
+              v-for="tab in overflowProductTabs"
+              :key="tab.key"
+              :href="tab.link"
+              class="nav-more-item"
+              :class="{ 'is-active': tab.key === activeProductTab }"
+              @click="handleProductTabChange(tab.key)"
+            >
+              <img v-if="tab.src" :src="tab.src" alt="" />
+              <span>{{ tab.name }}</span>
+            </a>
+          </div>
         </div>
 
         <!-- 右侧工具栏 -->
@@ -263,7 +299,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, watch } from "vue";
+import { computed, ref, onMounted, onUnmounted, watch, nextTick } from "vue";
 import { useData, useRoute, useRouter } from "vitepress";
 import TabNavigation from "./TabNavigation.vue";
 import { normalizeLink, isActiveRoute, isHomePage } from "../utils/router";
@@ -363,6 +399,14 @@ const isDark = ref(false);
 // 初始化暗色模式状态
 onMounted(() => {
   isDark.value = document.documentElement.classList.contains("dark");
+  document.addEventListener("click", closeMoreFromOutside);
+  window.addEventListener("resize", alignMoreMenu);
+});
+
+onUnmounted(() => {
+  document.removeEventListener("click", closeMoreFromOutside);
+  window.removeEventListener("resize", alignMoreMenu);
+  if (moreCloseTimer) window.clearTimeout(moreCloseTimer);
 });
 
 // 切换暗色模式
@@ -439,14 +483,6 @@ const productTabs = computed(() => [
     }-tiny-robot.svg`,
   },
   {
-    key: "tiny-robot-ai",
-    name: "AI Extension",
-    link: `${prefix}tiny-robot-ai/quick-start`,
-    src: `${prefix}images/logo-${
-      activeProductTab.value === "tiny-robot-ai" ? "active" : "normal"
-    }-tiny-robot-ai.svg`,
-  },
-  {
     key: "tiny-vue",
     name: "TinyVue",
     link: `${prefix}tiny-vue/guide/introduce`,
@@ -461,6 +497,14 @@ const productTabs = computed(() => [
     src: `${prefix}images/logo-${
       activeProductTab.value === "tiny-engine" ? "active" : "normal"
     }-tiny-engine.svg`,
+  },
+  {
+    key: "tiny-robot-ai",
+    name: "AI Extension",
+    link: `${prefix}tiny-robot-ai/quick-start`,
+    src: `${prefix}images/logo-${
+      activeProductTab.value === "tiny-robot-ai" ? "active" : "normal"
+    }-tiny-robot-ai.svg`,
   },
   {
     key: "tiny-editor",
@@ -488,6 +532,55 @@ const productTabs = computed(() => [
   },
 ]);
 
+const MAX_VISIBLE_PRODUCTS = 5;
+const navSectionRef = ref<HTMLElement | null>(null);
+const moreMenuRef = ref<HTMLElement | null>(null);
+const moreOpen = ref(false);
+let moreCloseTimer: number | null = null;
+
+const visibleProductTabs = computed(() => productTabs.value.slice(0, MAX_VISIBLE_PRODUCTS));
+const overflowProductTabs = computed(() => productTabs.value.slice(MAX_VISIBLE_PRODUCTS));
+const moreContainsActive = computed(() =>
+  overflowProductTabs.value.some((tab) => tab.key === activeProductTab.value)
+);
+
+const alignMoreMenu = () => {
+  const nav = navSectionRef.value;
+  const menu = moreMenuRef.value;
+  const first = nav?.querySelector(".nav-products .custom-tabs__item") as HTMLElement | null;
+  if (!menu || !first || !moreOpen.value) return;
+  const left = first.getBoundingClientRect().left - menu.getBoundingClientRect().left;
+  menu.style.paddingLeft = `${Math.max(0, left)}px`;
+};
+
+const openMore = () => {
+  if (moreCloseTimer) {
+    window.clearTimeout(moreCloseTimer);
+    moreCloseTimer = null;
+  }
+  moreOpen.value = true;
+  nextTick(() => requestAnimationFrame(alignMoreMenu));
+};
+
+const scheduleCloseMore = () => {
+  if (moreCloseTimer) window.clearTimeout(moreCloseTimer);
+  moreCloseTimer = window.setTimeout(() => {
+    moreOpen.value = false;
+  }, 150);
+};
+
+const toggleMore = (event: MouseEvent) => {
+  event.stopPropagation();
+  moreOpen.value = !moreOpen.value;
+  if (moreOpen.value) nextTick(() => requestAnimationFrame(alignMoreMenu));
+};
+
+const closeMoreFromOutside = (event: MouseEvent) => {
+  const target = event.target as Node | null;
+  if (!navSectionRef.value || !target || navSectionRef.value.contains(target)) return;
+  moreOpen.value = false;
+};
+
 // 切换tab时路由跳转
 const handleProductTabChange = (tabKey: string) => {
   const tab = productTabs.value.find((t) => t.key === tabKey);
@@ -495,6 +588,7 @@ const handleProductTabChange = (tabKey: string) => {
     const targetPath = normalizeLink(tab.link, site.value.base);
     router.go(targetPath);
     activeProductTab.value = tabKey;
+    moreOpen.value = false;
   }
 };
 
@@ -571,6 +665,8 @@ watch(
   height: 4rem;
   border-bottom: 1px solid var(--vp-c-divider);
   padding: 0 3rem;
+  position: relative;
+  z-index: 2;
 }
 
 /* 左右两列不允许压缩到内容宽度以下（1fr 轨道最小值 = min-content），
@@ -590,15 +686,131 @@ watch(
   color: var(--vp-c-text-1);
 }
 
-/* 中间导航区：严格相对视口居中 */
 .nav-section {
+  position: relative;
   justify-self: center;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: visible;
 }
-.nav-section::-webkit-scrollbar {
-  display: none;
+
+.nav-products {
+  display: flex;
+  align-items: center;
+}
+
+.nav-more {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.nav-more-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: #595959;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 40px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nav-more-caret {
+  transition: transform 0.25s ease;
+}
+
+.nav-more.is-open .nav-more-caret,
+.nav-more:hover .nav-more-caret {
+  transform: rotate(180deg);
+}
+
+.nav-more.is-active .nav-more-trigger,
+.nav-more:hover .nav-more-trigger {
+  color: #191919;
+  font-weight: 600;
+}
+
+.nav-more-menu {
+  position: fixed;
+  top: 4rem;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 16px 0;
+  width: auto;
+  padding: 32px 48px 32px 0;
+  background: #fff;
+  border-radius: 0 0 20px 20px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.nav-more-item {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 33px;
+  color: #595959;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 40px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-more-item img {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.nav-more-item:hover {
+  color: #191919;
+}
+
+.nav-more-item.is-active {
+  color: #191919;
+  font-weight: 600;
+  background: #f0f0f0;
+}
+
+.dark .nav-more-trigger {
+  color: #808080;
+}
+
+.dark .nav-more.is-active .nav-more-trigger,
+.dark .nav-more:hover .nav-more-trigger {
+  color: #e6e6e6;
+}
+
+.dark .nav-more-menu {
+  background: #1a1a1a;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.dark .nav-more-item {
+  color: #808080;
+}
+
+.dark .nav-more-item:hover {
+  color: #e6e6e6;
+  background: transparent;
+}
+
+.dark .nav-more-item.is-active {
+  color: #e6e6e6;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .nav-section :deep(.custom-tabs__nav) {
@@ -634,7 +846,8 @@ watch(
     padding: 0 1.5rem;
   }
 
-  .nav-section :deep(.custom-tabs__item) {
+  .nav-section :deep(.custom-tabs__item),
+  .nav-more-item {
     padding: 0 12px;
     font-size: 13px;
   }
@@ -814,6 +1027,8 @@ watch(
   display: flex;
   align-items: center;
   padding: 0 3rem;
+  position: relative;
+  z-index: 1;
   /* 空间不足时横向滚动而非折行/溢出 */
   overflow-x: auto;
   scrollbar-width: none;
